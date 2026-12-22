@@ -13,17 +13,21 @@ flowchart LR
     You([Your idea]) --> Interview
     Interview --> Spec[Spec writer]
     Spec --> Builder
-    Builder --> Gate["Gate<br/>gradlew clean build"]
-    Gate -- FAIL --> Builder
-    Gate -- PASS --> Reviewer
-    Reviewer -- CHANGES --> Builder
+    subgraph Loop["Max 3 rounds"]
+        Builder --> Gate["Gate<br/>Gradle, Sonar, Snyk"]
+        Gate -- FAIL --> Builder
+        Gate -- PASS --> Reviewer
+        Reviewer -- CHANGES --> Builder
+    end
     Reviewer -- PASS --> Approver
+    Loop -- rounds used up --> Help([Needs your help])
     Approver --> Review([Your review])
-    Review -- feedback --> Builder
+    Review -- feedback, 3 new rounds --> Builder
 ```
 
-The gate is a plain script, not an agent, so nobody can talk their way past a
-broken build. The loop runs up to three rounds, then asks you for help.
+The gate is a plain script, not an agent, so nobody can talk their way past it. The
+idea is three checks: Gradle for the build and tests, Sonar for code quality and Snyk
+for security. Gradle runs today; Sonar and Snyk are next.
 
 ## How it helps you
 
@@ -81,7 +85,3 @@ git -C github/<repo> worktree remove ../../.worktrees/<job-id>
 | `.claude/skills/factory/SKILL.md` | The loop, the interview and the round limit |
 | `.claude/agents/` | What each agent does and which model it uses |
 | `factory/checks.json` | The build command, its timeout and the base branch |
-
-Based on the
-[Software Factory for Claude Code](https://github.com/zazencodes/zazencodes-season-3/tree/main/src/software-factory-claude-code)
-by ZazenCodes.
