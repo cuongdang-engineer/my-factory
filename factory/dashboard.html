@@ -1,0 +1,481 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>my-factory</title>
+<link rel="icon" href="data:,">
+<style>
+  :root {
+    color-scheme: light dark;
+    --page: light-dark(#f4f5f3, #161816);
+    --surface: light-dark(#ffffff, #202320);
+    --line: light-dark(#d9ddd7, #353a35);
+    --text: light-dark(#1d211d, #e8ebe6);
+    --muted: light-dark(#5d665d, #9ba59b);
+    --active: light-dark(#1d5fb8, #7db4f5);
+    --pass: light-dark(#1c7440, #6fcf93);
+    --reject: light-dark(#a04c00, #f0a860);
+    --human: light-dark(#b3261e, #ff8f86);
+    --mono: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--text); font: 14px/1.5 system-ui, sans-serif; }
+  button { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--active); outline-offset: 2px; }
+  header { display: flex; flex-wrap: wrap; gap: 4px 16px; align-items: baseline; justify-content: space-between; padding: 24px 24px 0; }
+  h1 { margin: 0; font-size: 20px; }
+  #status { color: var(--muted); }
+  #status.error { color: var(--human); }
+  #board { display: grid; grid-template-columns: repeat(7, minmax(170px, 1fr)); gap: 12px; padding: 20px 24px 32px; overflow-x: auto; }
+  .column h2 { display: flex; justify-content: space-between; margin: 0 0 10px; padding-bottom: 8px; border-bottom: 2px solid var(--line); font-size: 14px; }
+  .column h2 span { color: var(--muted); font-weight: 400; }
+  .column.needs-human.filled h2 { border-color: var(--human); color: var(--human); }
+  .column.ready.filled h2 { border-color: var(--pass); }
+  .card { width: 100%; margin-bottom: 10px; padding: 12px; background: var(--surface); border: 1px solid var(--line); border-radius: 8px; text-align: left; cursor: pointer; overflow-wrap: anywhere; }
+  .card:hover { border-color: var(--muted); }
+  .card.needs-human { border-color: var(--human); }
+  .card.working { border-color: var(--active); }
+  .card strong { display: block; font-weight: 600; }
+  .job-id { color: var(--muted); font: 12px/1.5 var(--mono); }
+  .round { display: flex; flex-wrap: wrap; gap: 4px 8px; margin-top: 8px; font-size: 12px; color: var(--muted); }
+  .PASS, .APPROVE, .READY { color: var(--pass); }
+  .FAIL, .CHANGES, .BLOCKED { color: var(--reject); }
+  .ESCALATE { color: var(--human); }
+  .empty { padding: 48px 24px; text-align: center; color: var(--muted); }
+  .empty[hidden], #board[hidden] { display: none; }
+  code { font-family: var(--mono); font-size: 13px; }
+  dialog { width: min(1000px, calc(100vw - 32px)); height: min(800px, calc(100dvh - 32px)); padding: 0; border: 1px solid var(--line); border-radius: 10px; background: var(--surface); color: var(--text); }
+  dialog[open] { display: grid; grid-template-rows: auto auto 1fr; }
+  dialog::backdrop { background: rgb(0 0 0 / .45); }
+  .job-head { display: flex; gap: 16px; justify-content: space-between; align-items: start; padding: 20px 24px 12px; }
+  .job-head h2 { margin: 0; font-size: 18px; overflow-wrap: anywhere; }
+  .job-head p { margin: 4px 0 0; overflow-wrap: anywhere; }
+  #close { padding: 5px 12px; border: 1px solid var(--line); border-radius: 6px; background: none; cursor: pointer; }
+  #files { display: flex; gap: 4px; padding: 0 24px; border-bottom: 1px solid var(--line); overflow-x: auto; }
+  #files button { flex: none; padding: 8px 10px; border: 0; border-bottom: 2px solid transparent; background: none; color: var(--muted); cursor: pointer; outline-offset: -2px; }
+  #files button[aria-current="true"] { border-color: var(--active); color: var(--text); }
+  #content { padding: 20px 24px 48px; overflow: auto; font-size: 15px; line-height: 1.65; overflow-wrap: anywhere; }
+  #content > * { max-width: 76ch; }
+  #content > :first-child { margin-top: 0; }
+  #content h1, #content h2, #content h3, #content h4 { margin: 1.6em 0 .5em; line-height: 1.3; }
+  #content h1 { font-size: 22px; }
+  #content h2 { font-size: 18px; }
+  #content h3, #content h4 { font-size: 15px; }
+  #content p, #content ul, #content ol, #content pre, #content blockquote, #content .table { margin: 0 0 1em; }
+  #content ul, #content ol { padding-left: 1.6em; }
+  #content li { margin: .35em 0; }
+  #content li > :last-child { margin-bottom: 0; }
+  #content li > ul, #content li > ol { margin-top: .35em; }
+  #content li.task { list-style: none; }
+  #content li.task > input { margin: 0 .5em 0 -1.4em; }
+  #content li.task > input + p { display: inline; }
+  #content code { padding: .1em .35em; background: var(--page); border-radius: 4px; font-size: .88em; }
+  #content pre { max-width: none; padding: 12px 14px; background: var(--page); border: 1px solid var(--line); border-radius: 6px; overflow-x: auto; line-height: 1.5; }
+  #content pre code { padding: 0; background: none; font-size: 13px; white-space: pre; overflow-wrap: normal; }
+  #content blockquote { padding-left: 14px; border-left: 3px solid var(--line); color: var(--muted); }
+  #content blockquote > :last-child { margin-bottom: 0; }
+  #content a { color: var(--active); }
+  #content hr { margin: 1.5em 0; border: 0; border-top: 1px solid var(--line); }
+  #content .table { max-width: none; overflow-x: auto; }
+  #content table { border-collapse: collapse; font-size: 14px; }
+  #content th, #content td { padding: 6px 12px; border: 1px solid var(--line); text-align: left; vertical-align: top; overflow-wrap: normal; }
+  #content th { background: var(--page); }
+  .badge { display: inline-block; margin-bottom: 1em; padding: 3px 10px; border: 1px solid currentColor; border-radius: 6px; font-size: 14px; font-weight: 600; }
+  @media (max-width: 700px) {
+    #board { grid-template-columns: 1fr; }
+    .column:not(.filled) { display: none; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>my-factory</h1>
+  <div id="status" role="status">Loading jobs</div>
+</header>
+<main>
+  <div id="board" hidden></div>
+  <p class="empty" id="empty" hidden>No jobs yet. Run <code>/factory</code> in Claude Code to start one.</p>
+</main>
+<dialog id="job" aria-labelledby="job-title">
+  <div class="job-head">
+    <div>
+      <h2 id="job-title"></h2>
+      <p class="job-id" id="job-meta"></p>
+    </div>
+    <button id="close">Close</button>
+  </div>
+  <nav id="files" aria-label="Job files"></nav>
+  <article id="content" tabindex="0"></article>
+</dialog>
+<script>
+const POLL_INTERVAL_MS = 2000
+const STAGES = [
+  ['spec', 'Spec'],
+  ['build', 'Build'],
+  ['gate', 'Gate'],
+  ['review', 'Review'],
+  ['approve', 'Approve'],
+  ['needs-human', 'Needs you'],
+  ['ready', 'Ready to review'],
+]
+const WAITING_STAGES = ['needs-human', 'ready']
+const JOB_FILES = ['interview.md', 'spec.md', 'build.md', 'decision.md']
+const byId = (id) => document.getElementById(id)
+
+const jobsById = new Map()
+let boardSnapshot = ''
+let openJobId = null
+let openFile = null
+let shownText = null
+
+function createElement(tag, className, text) {
+  const element = document.createElement(tag)
+  if (className) element.className = className
+  if (text !== undefined) element.textContent = text
+  return element
+}
+
+const FENCE = /^(\s*)(`{3,}|~{3,})/
+const HEADING = /^(#{1,6})\s+(.*?)\s*#*$/
+const RULE = /^\s*(?:-{3,}|\*{3,}|_{3,})\s*$/
+const QUOTE = /^\s{0,3}>\s?/
+const LIST_ITEM = /^(\s*)([-*+]|\d+[.)])(\s+)(.*)$/
+const INDENTED_CODE = /^(?: {4}|\t)/
+const TABLE_DIVIDER = /^\s*\|?\s*:?-+:?\s*(?:\|\s*:?-+:?\s*)*\|?\s*$/
+const INLINE = /\\([\\`*_{}[\]()#+.!|<>-])|(`+)(.+?)\2(?!`)|\*\*(.+?)\*\*|\*(?![\s*])(.+?)\*|\[([^\]]+)\]\(([^\s)]+)\)|(https?:\/\/[^\s<>)`]+[^\s<>)`.,;:!?])/g
+const STATUS_LINE = /^(?:(?:GATE|VERDICT|STATUS): )?(PASS|FAIL|CHANGES|READY|BLOCKED|APPROVE|ESCALATE)\s*$/
+
+function buildLink(label, url) {
+  if (!/^https?:\/\//.test(url)) return document.createTextNode(label)
+  const link = createElement('a', '', label)
+  link.href = url
+  link.target = '_blank'
+  link.rel = 'noopener'
+  return link
+}
+
+function appendInline(parent, text) {
+  let position = 0
+  for (const match of text.matchAll(INLINE)) {
+    const [whole, escaped, , code, bold, italic, label, url, plainUrl] = match
+    parent.append(text.slice(position, match.index))
+    if (escaped) parent.append(escaped)
+    else if (code) parent.append(createElement('code', '', code.trim() || code))
+    else if (bold) appendInline(parent.appendChild(createElement('strong')), bold)
+    else if (italic) appendInline(parent.appendChild(createElement('em')), italic)
+    else if (label) parent.append(buildLink(label, url))
+    else parent.append(buildLink(plainUrl, plainUrl))
+    position = match.index + whole.length
+  }
+  parent.append(text.slice(position))
+}
+
+function buildCodeBlock(lines) {
+  const block = createElement('pre')
+  block.append(createElement('code', '', lines.join('\n')))
+  return block
+}
+
+function splitCells(line) {
+  return line.trim().replace(/^\||(?<!\\)\|$/g, '').split(/(?<!\\)\|/).map((cell) => cell.trim().replaceAll('\\|', '|'))
+}
+
+function buildTable(lines) {
+  const table = createElement('table')
+  const rows = [lines[0], ...lines.slice(2)]
+  rows.forEach((line, rowIndex) => {
+    const row = createElement('tr')
+    for (const cell of splitCells(line)) appendInline(row.appendChild(createElement(rowIndex === 0 ? 'th' : 'td')), cell)
+    table.append(row)
+  })
+  const container = createElement('div', 'table')
+  container.append(table)
+  return container
+}
+
+function startsBlock(line) {
+  const item = line.match(LIST_ITEM)
+  const startsList = item && (/^[-*+]$/.test(item[2]) || parseInt(item[2]) === 1)
+  return FENCE.test(line) || HEADING.test(line) || RULE.test(line) || QUOTE.test(line) || Boolean(startsList)
+}
+
+function takeFence(lines, start) {
+  const [, indent, marker] = lines[start].match(FENCE)
+  let end = start + 1
+  while (end < lines.length && !(lines[end].trim().startsWith(marker) && FENCE.test(lines[end]))) end++
+  const code = lines.slice(start + 1, end).map((line) => line.startsWith(indent) ? line.slice(indent.length) : line.trimStart())
+  return [buildCodeBlock(code), end + 1]
+}
+
+function takeList(lines, start) {
+  const [, indent, firstMarker] = lines[start].match(LIST_ITEM)
+  const isOrdered = /\d/.test(firstMarker)
+  const list = createElement(isOrdered ? 'ol' : 'ul')
+  if (isOrdered) list.start = parseInt(firstMarker)
+  let index = start
+  while (index < lines.length) {
+    const match = lines[index].match(LIST_ITEM)
+    if (!match || match[1].length !== indent.length || /\d/.test(match[2]) !== isOrdered) break
+    const contentOffset = indent.length + match[2].length + 1
+    const itemLines = [match[4]]
+    index++
+    while (index < lines.length) {
+      const line = lines[index]
+      const isIndented = line.search(/\S/) > indent.length
+      const continuesText = lines[index - 1].trim() && !startsBlock(line) && !LIST_ITEM.test(line)
+      if (line.trim() && !isIndented && !continuesText) break
+      itemLines.push(line.slice(Math.min(contentOffset, Math.max(line.search(/\S/), 0))))
+      index++
+    }
+    list.append(buildListItem(itemLines))
+  }
+  return [list, index]
+}
+
+function buildListItem(lines) {
+  const item = createElement('li')
+  const task = lines[0].match(/^\[([ xX])\]\s+(.*)$/)
+  if (task) {
+    item.className = 'task'
+    const checkbox = createElement('input')
+    checkbox.type = 'checkbox'
+    checkbox.checked = task[1] !== ' '
+    checkbox.disabled = true
+    item.append(checkbox)
+    lines = [task[2], ...lines.slice(1)]
+  }
+  appendBlocks(item, lines)
+  return item
+}
+
+function countWhile(lines, start, isIncluded) {
+  let end = start
+  while (end < lines.length && isIncluded(lines[end], end)) end++
+  return end
+}
+
+function appendBlocks(parent, lines) {
+  let index = 0
+  while (index < lines.length) {
+    const start = index
+    const line = lines[start]
+    const heading = line.match(HEADING)
+    if (!line.trim()) {
+      index++
+    } else if (FENCE.test(line)) {
+      const [block, next] = takeFence(lines, start)
+      parent.append(block)
+      index = next
+    } else if (heading) {
+      appendInline(parent.appendChild(createElement(`h${Math.min(heading[1].length, 4)}`)), heading[2])
+      index++
+    } else if (RULE.test(line)) {
+      parent.append(createElement('hr'))
+      index++
+    } else if (QUOTE.test(line)) {
+      index = countWhile(lines, start, (next) => QUOTE.test(next))
+      const quote = parent.appendChild(createElement('blockquote'))
+      appendBlocks(quote, lines.slice(start, index).map((next) => next.replace(QUOTE, '')))
+    } else if (INDENTED_CODE.test(line)) {
+      index = countWhile(lines, start, (next) => INDENTED_CODE.test(next) || !next.trim())
+      parent.append(buildCodeBlock(lines.slice(start, index).map((next) => next.replace(INDENTED_CODE, ''))))
+    } else if (LIST_ITEM.test(line)) {
+      const [list, next] = takeList(lines, start)
+      parent.append(list)
+      index = next
+    } else if (line.includes('|') && TABLE_DIVIDER.test(lines[start + 1] ?? '') && lines[start + 1].includes('|')) {
+      index = countWhile(lines, start, (next) => next.includes('|'))
+      parent.append(buildTable(lines.slice(start, index)))
+    } else {
+      index = countWhile(lines, start, (next, at) => next.trim() && (at === start || !startsBlock(next)))
+      appendInline(parent.appendChild(createElement('p')), lines.slice(start, index).map((next) => next.trim()).join(' '))
+    }
+  }
+}
+
+function renderMarkdown(container, text) {
+  const lines = text.split(/\r?\n/)
+  const status = lines[0].match(STATUS_LINE)
+  container.replaceChildren()
+  if (status) container.append(createElement('div', `badge ${status[1]}`, lines.shift().trim()))
+  appendBlocks(container, lines)
+}
+
+async function fetchText(path) {
+  const response = await fetch(path, { cache: 'no-store' })
+  if (response.status === 404) return null
+  if (!response.ok) throw new Error(`${path} returned ${response.status}`)
+  return response.text()
+}
+
+async function listFolder(path) {
+  const html = await fetchText(path)
+  if (html === null) return []
+  const links = new DOMParser().parseFromString(html, 'text/html').querySelectorAll('a')
+  return [...links].map((link) => decodeURIComponent(link.getAttribute('href')))
+}
+
+function readResult(text) {
+  const firstLine = (text ?? '').split('\n', 1)[0].trim()
+  return firstLine.match(/^(?:GATE: |VERDICT: )?(PASS|FAIL|CHANGES|APPROVE|ESCALATE)$/)?.[1] ?? null
+}
+
+async function loadRound(jobPath, number) {
+  const path = `round-${number}/`
+  const files = (await listFolder(jobPath + path)).filter((name) => name.endsWith('.md'))
+  const readFileResult = async (name) =>
+    files.includes(name) ? readResult(await fetchText(jobPath + path + name)) : null
+  const [gate, review] = await Promise.all([readFileResult('checks.md'), readFileResult('review.md')])
+  return { number, gate, review, files: files.map((name) => path + name) }
+}
+
+async function loadJob(id) {
+  const path = `jobs/${encodeURIComponent(id)}/`
+  const [jobText, names] = await Promise.all([fetchText(path + 'job.json'), listFolder(path)])
+  if (jobText === null) return
+  let state
+  try {
+    state = JSON.parse(jobText)
+  } catch {
+    return
+  }
+  const numbers = names
+    .map((name) => name.match(/^round-(\d+)\/$/)?.[1])
+    .filter(Boolean)
+    .map(Number)
+    .sort((left, right) => left - right)
+  const rounds = await Promise.all(numbers.map((number) => loadRound(path, number)))
+  const reworks = names.filter((name) => /^rework-\d+\.md$/.test(name))
+  const files = [
+    ...JOB_FILES.slice(0, 3).filter((name) => names.includes(name)),
+    ...rounds.flatMap((round) => round.files),
+    ...reworks,
+    ...JOB_FILES.slice(3).filter((name) => names.includes(name)),
+  ]
+  jobsById.set(id, { ...state, id, rounds, files })
+}
+
+function buildCard(job) {
+  const card = createElement('button', `card ${job.stage}`)
+  if (!WAITING_STAGES.includes(job.stage)) card.classList.add('working')
+  card.dataset.jobId = job.id
+  const jobLabel = job.repo ? `${job.repo} / ${job.id}` : job.id
+  card.append(createElement('span', 'job-id', jobLabel), createElement('strong', '', job.feature))
+  for (const round of job.rounds) {
+    const row = createElement('span', 'round')
+    row.append(createElement('span', '', `Round ${round.number}`))
+    if (round.gate) row.append(createElement('span', round.gate, `gate ${round.gate}`))
+    if (round.review) row.append(createElement('span', round.review, `review ${round.review}`))
+    card.append(row)
+  }
+  card.addEventListener('click', () => openJob(job.id))
+  return card
+}
+
+function renderBoard(jobs) {
+  const snapshot = JSON.stringify(jobs)
+  if (snapshot === boardSnapshot) return
+  boardSnapshot = snapshot
+  const focusedJobId = document.activeElement?.dataset?.jobId
+  const knownStages = STAGES.map(([stage]) => stage)
+  const columns = STAGES.map(([stage, label]) => {
+    const stageJobs = jobs.filter((job) =>
+      job.stage === stage || (stage === 'needs-human' && !knownStages.includes(job.stage)))
+    const column = createElement('section', `column ${stage}`)
+    column.classList.toggle('filled', stageJobs.length > 0)
+    const heading = createElement('h2', '', label)
+    heading.append(createElement('span', '', stageJobs.length))
+    column.append(heading, ...stageJobs.map(buildCard))
+    return column
+  })
+  byId('board').replaceChildren(...columns)
+  byId('board').hidden = jobs.length === 0
+  byId('empty').hidden = jobs.length > 0
+  if (focusedJobId) byId('board').querySelector(`[data-job-id="${CSS.escape(focusedJobId)}"]`)?.focus()
+}
+
+async function renderJob() {
+  const job = jobsById.get(openJobId)
+  if (!job) return
+  if (!job.files.includes(openFile)) openFile = job.files.at(-1) ?? null
+  const file = openFile
+  const stageLabel = STAGES.find(([stage]) => stage === job.stage)?.[1] ?? job.stage
+  byId('job-title').textContent = job.feature
+  byId('job-meta').textContent = [job.repo, job.id, job.branch, stageLabel].filter(Boolean).join(' | ')
+  const names = job.files.join('\n')
+  if (byId('files').dataset.names !== `${job.id}\n${names}`) {
+    byId('files').dataset.names = `${job.id}\n${names}`
+    byId('files').replaceChildren(...job.files.map((name) => {
+      const tab = createElement('button', '', name)
+      tab.addEventListener('click', () => {
+        openFile = name
+        renderJob().catch(showError)
+      })
+      return tab
+    }))
+  }
+  for (const tab of byId('files').children) {
+    const isOpen = tab.textContent === file
+    if (isOpen && tab.getAttribute('aria-current') !== 'true') tab.scrollIntoView({ block: 'nearest', inline: 'nearest' })
+    tab.setAttribute('aria-current', isOpen)
+  }
+  const text = file
+    ? await fetchText(`jobs/${encodeURIComponent(job.id)}/${file}`)
+    : 'No files yet. The spec writer is still working.'
+  if (job.id !== openJobId || file !== openFile) return
+  const isNewFile = byId('content').dataset.file !== `${job.id}/${file}`
+  if (!isNewFile && text === shownText) return
+  shownText = text
+  byId('content').dataset.file = `${job.id}/${file}`
+  renderMarkdown(byId('content'), text ?? '')
+  if (isNewFile) byId('content').scrollTop = 0
+}
+
+function openJob(id) {
+  openJobId = id
+  openFile = null
+  byId('content').replaceChildren()
+  delete byId('content').dataset.file
+  byId('job').showModal()
+  renderJob().catch(showError)
+}
+
+function showStatus(message, isError) {
+  byId('status').classList.toggle('error', isError)
+  if (byId('status').textContent !== message) byId('status').textContent = message
+}
+
+function showError(error) {
+  showStatus(`Can't read the jobs: ${error.message}. Is the server running?`, true)
+}
+
+async function refresh() {
+  try {
+    const ids = (await listFolder('jobs/'))
+      .filter((name) => name.endsWith('/') && !name.startsWith('.'))
+      .map((name) => name.slice(0, -1))
+    for (const id of jobsById.keys()) if (!ids.includes(id)) jobsById.delete(id)
+    await Promise.all(ids.map(loadJob))
+    const jobs = [...jobsById.values()].sort((left, right) => right.id.localeCompare(left.id))
+    renderBoard(jobs)
+    if (openJobId) await renderJob()
+    const needsHuman = jobs.filter((job) => job.stage === 'needs-human').length
+    const working = jobs.filter((job) => !WAITING_STAGES.includes(job.stage)).length
+    const ready = jobs.filter((job) => job.stage === 'ready').length
+    showStatus(`${working} in progress, ${needsHuman} need you, ${ready} ready to review`, false)
+  } catch (error) {
+    showError(error)
+  }
+  setTimeout(refresh, POLL_INTERVAL_MS)
+}
+
+byId('close').addEventListener('click', () => byId('job').close())
+byId('job').addEventListener('click', (event) => {
+  if (event.target === byId('job')) byId('job').close()
+})
+byId('job').addEventListener('close', () => { openJobId = null })
+refresh()
+</script>
+</body>
+</html>

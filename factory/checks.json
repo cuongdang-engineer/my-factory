@@ -1,0 +1,5 @@
+{
+  "base": "origin/main",
+  "command": "./gradlew clean build --no-build-cache",
+  "timeout_seconds": 1800
+}
