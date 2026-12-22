@@ -63,6 +63,8 @@ git clone <repo-url> github/<repo>
 /factory approve <job-id>        accept a job that the approver escalated
 ```
 
+It interviews you first. See [Use the interview well](#use-the-interview-well).
+
 **3. Follow it on the dashboard.** Run this, then open
 <http://localhost:8000/dashboard.html>:
 
@@ -77,6 +79,34 @@ something, see [Give feedback](#give-feedback). When you are happy, push or merg
 ```bash
 git -C github/<repo> worktree remove ../../.worktrees/<job-id>
 ```
+
+## Use the interview well
+
+The interview asks questions with options to select, in as many sets as it needs. You
+can add information or a concern at three points:
+
+| When | How |
+| --- | --- |
+| At the start | Write it after the command, as below |
+| During the questions | Choose **Other** and type a concern, or ask a question back |
+| When it shows the plan | Choose **Change something**, or type your concern under **Other** |
+
+Starting with the background gives you better questions:
+
+```
+/factory shop-api add a cleanup job for old orders
+Context: the table grows by about 2 million rows a day.
+Concerns: it must not slow down checkout or lock the table.
+Not sure about: how long to keep the rows. Please help me decide.
+```
+
+- Say why you need the feature, not only what it is.
+- List what you are not sure about, so that the interview clarifies it with you.
+- Name what must not change, and what to leave out for now.
+- Check the defaults in the plan, such as limits and timeouts. The interview chose
+  those for you.
+- Nothing is built until you select **Build this**, and changing the plan is cheaper
+  than another round.
 
 ## Give feedback
 
