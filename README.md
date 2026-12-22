@@ -10,19 +10,20 @@ each with one job:
 
 ```mermaid
 flowchart LR
-    You([Your idea]) --> Interview
-    Interview --> Spec[Spec writer]
-    Spec --> Builder
+    Idea([Feature idea]) --> Interview
+    Interview --> Spec["Spec writer<br/>(Opus)"]
+    Spec --> Builder["Builder<br/>(Sonnet)"]
     subgraph Loop["Max 3 rounds"]
         Builder --> Gate["Gate<br/>Gradle, Sonar, Snyk"]
         Gate -- FAIL --> Builder
-        Gate -- PASS --> Reviewer
+        Gate -- PASS --> Reviewer["Reviewer<br/>(Opus)"]
         Reviewer -- CHANGES --> Builder
     end
-    Reviewer -- PASS --> Approver
-    Loop -- rounds used up --> Help([Needs your help])
-    Approver --> Review([Your review])
+    Reviewer -- PASS --> Approver["Approver<br/>(Sonnet)"]
+    Loop -- rounds used up --> Help([Needs human help])
+    Approver --> Review([Human review])
     Review -- feedback, 3 new rounds --> Builder
+    Review -- approved --> PR([PR to main])
 ```
 
 The gate is a plain script, not an agent, so nobody can talk their way past it. The
@@ -40,8 +41,8 @@ for security. Gradle runs today; Sonar and Snyk are next.
   checkout is never touched and several jobs can run at once.
 - **See why, not only what.** Every job keeps its interview, spec, reviews and
   decision as Markdown files.
-- **Stay in control.** Nothing is pushed or merged, and no PR is opened. You can
-  send a job back as often as you like.
+- **Stay in control.** The factory never pushes, merges or opens a PR. You do that
+  after your review, and you can send a job back as often as you like.
 
 ## How to use it
 
@@ -73,8 +74,18 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory factory
 ```
 
 **4. Review the branch.** Open `.worktrees/<job-id>` in your IDE. To change
-something, see [Give feedback](#give-feedback). When you are happy, push or merge
-`factory/<feature>` yourself, then clean up:
+something, see [Give feedback](#give-feedback).
+
+**5. Open a PR to main.** When you are happy with the branch, push it and open the PR
+yourself:
+
+```bash
+cd .worktrees/<job-id>
+git push -u origin factory/<feature>
+gh pr create --base main
+```
+
+After the PR is merged, go back to my-factory and clean up:
 
 ```bash
 git -C github/<repo> worktree remove ../../.worktrees/<job-id>
