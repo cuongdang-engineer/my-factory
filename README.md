@@ -71,12 +71,39 @@ python3 -m http.server 8000 --bind 127.0.0.1 --directory factory
 ```
 
 **4. Review the branch.** Open `.worktrees/<job-id>` in your IDE. To change
-something, reply in the same session. When you are happy, push or merge
+something, see [Give feedback](#give-feedback). When you are happy, push or merge
 `factory/<feature>` yourself, then clean up:
 
 ```bash
 git -C github/<repo> worktree remove ../../.worktrees/<job-id>
 ```
+
+## Give feedback
+
+| Job status | What to type |
+| --- | --- |
+| Ready to review | Your feedback in plain words, in the same session |
+| Needs you, and you want changes | `/factory rework <job-id> <what to change>` |
+| Needs you, and you accept it as it is | `/factory approve <job-id>` |
+
+`/factory rework` also works for a job that is ready to review, for example from a
+new session:
+
+```
+/factory rework 001-stock-endpoint
+1. StockController: return 404 when the item does not exist.
+2. README: document the timeout setting.
+```
+
+Your note is saved word for word and wins over the spec and earlier reviews. The
+builder adds commits to the same branch, then the gate, reviewer and approver run
+again, with up to three new rounds each time.
+
+- Send all your points in one message. Each message starts a full run.
+- Say what should happen, not only what is wrong.
+- Questions don't start a round, so ask about the code first if something is unclear.
+- Commit your own edits in the worktree before you send feedback.
+- `/factory approve` overrides the reviewer or the approver, never a failed gate.
 
 ## Change how it works
 
