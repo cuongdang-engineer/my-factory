@@ -14,9 +14,5 @@ in `github/`, follow that repository's own instructions instead.
 - `factory/checks.py`: the gate. `factory/checks.json`: its configuration.
 - `factory/dashboard.html`: the live board of `factory/jobs/`.
 - `github/`: the working repositories. Gitignored; each has its own git history.
-- `tests/`: tests for the gate.
 
-## Commands
-
-- Setup: none. Python 3 standard library only.
-- Test: `python3 -m unittest discover -s tests`
+No setup is needed: `checks.py` uses only the Python 3 standard library.
